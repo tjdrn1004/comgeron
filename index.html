@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>내 학점 피난처 - 재수강 vs 드랍 학점 계산기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        .tab-active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .bar-transition {
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <header class="text-center mb-8 fade-in">
+            <h1 class="text-4xl font-bold bg-gradient-to-r from-indigo-400 to-purple-500 bg-clip-text text-transparent mb-2">
+                🎓 내 학점 피난처
+            </h1>
+            <p class="text-gray-400">재수강 vs 드랍 학점 계산기</p>
+            <div class="mt-4 bg-gray-800 rounded-lg p-3 inline-block">
+                <span class="text-gray-300 text-sm">숭실대 졸업기준: 133학점 | 현재 이수학점: </span>
+                <span id="headerProgress" class="text-indigo-400 font-bold text-lg">9/133</span>
+            </div>
+        </header>
+
+        <nav class="flex gap-2 mb-6 bg-gray-800 p-2 rounded-lg">
+            <button onclick="switchTab(0)" id="tab0" class="flex-1 px-4 py-3 rounded-lg font-semibold transition-all tab-active">
+                📝 학점 입력
+            </button>
+            <button onclick="switchTab(1)" id="tab1" class="flex-1 px-4 py-3 rounded-lg font-semibold transition-all bg-gray-700 hover:bg-gray-600">
+                📊 시뮬레이터 대시보드
+            </button>
+            <button onclick="switchTab(2)" id="tab2" class="flex-1 px-4 py-3 rounded-lg font-semibold transition-all bg-gray-700 hover:bg-gray-600">
+                💡 추천 리포트
+            </button>
+        </nav>
+
+        <div id="page0" class="page fade-in">
+            <div class="bg-gray-800 rounded-xl p-6 shadow-2xl mb-6">
+                <h2 class="text-2xl font-bold mb-4 text-indigo-400">과목 추가</h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    <input type="text" id="courseName" placeholder="과목명" 
+                        class="px-4 py-3 bg-gray-700 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <select id="courseCredit" class="px-4 py-3 bg-gray-700 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="1">1학점</option>
+                        <option value="2">2학점</option>
+                        <option value="3" selected>3학점</option>
+                    </select>
+                    <select id="courseGrade" class="px-4 py-3 bg-gray-700 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="4.5">A+</option>
+                        <option value="4.0">A0</option>
+                        <option value="3.5">B+</option>
+                        <option value="3.0">B0</option>
+                        <option value="2.5">C+</option>
+                        <option value="2.0">C0</option>
+                        <option value="1.5">D+</option>
+                        <option value="1.0">D0</option>
+                        <option value="0.0">F</option>
+                    </select>
+                    <button onclick="addCourse()" 
+                        class="px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-lg font-bold hover:from-indigo-600 hover:to-purple-700 transition-all transform hover:scale-105">
+                        ➕ 과목 추가
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 rounded-xl p-6 shadow-2xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-indigo-400">📚 내 과목 리스트</h2>
+                    <div class="text-right">
+                        <div class="text-sm text-gray-400">졸업까지 남은 학점</div>
+                        <div id="remainingCredits" class="text-2xl font-bold text-yellow-400">124학점</div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="border-b border-gray-700">
+                                <th class="text-left py-3 px-4 text-gray-400">과목명</th>
+                                <th class="text-center py-3 px-4 text-gray-400">학점</th>
+                                <th class="text-center py-3 px-4 text-gray-400">성적</th>
+                                <th class="text-center py-3 px-4 text-gray-400">평점</th>
+                                <th class="text-center py-3 px-4 text-gray-400">삭제</th>
+                            </tr>
+                        </thead>
+                        <tbody id="courseList" class="divide-y divide-gray-700">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="page1" class="page hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-gray-800 rounded-xl p-6 shadow-2xl">
+                    <h2 class="text-2xl font-bold mb-6 text-indigo-400">📈 평점 비교 분석</h2>
+
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between mb-2">
+                                <span class="text-gray-300 font-semibold">현재 예상 평점</span>
+                                <span id="currentGPA" class="text-indigo-400 font-bold text-lg">0.00</span>
+                            </div>
+                            <div class="bg-gray-700 rounded-full h-8 overflow-hidden">
+                                <div id="currentBar" class="h-full bg-gradient-to-r from-indigo-400 to-indigo-600 bar-transition flex items-center justify-end pr-3" style="width: 0%">
+                                    <span class="text-xs font-bold text-white"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between mb-2">
+                                <span class="text-gray-300 font-semibold">드랍 후 예상 평점</span>
+                                <span id="dropGPA" class="text-purple-400 font-bold text-lg">0.00</span>
+                            </div>
+                            <div class="bg-gray-700 rounded-full h-8 overflow-hidden">
+                                <div id="dropBar" class="h-full bg-gradient-to-r from-purple-400 to-purple-600 bar-transition flex items-center justify-end pr-3" style="width: 0%">
+                                    <span class="text-xs font-bold text-white"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-700 rounded-lg p-4 mt-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-300">평점 상승폭</span>
+                                <span id="gpaIncrease" class="text-2xl font-bold text-green-400">+0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-gray-800 rounded-xl p-6 shadow-2xl">
+                    <h2 class="text-2xl font-bold mb-6 text-indigo-400">📊 상세 통계</h2>
+
+                    <div class="space-y-4">
+                        <div class="bg-gray-700 rounded-lg p-4">
+                            <div class="text-gray-400 text-sm mb-1">현재 이수학점 / 졸업기준</div>
+                            <div id="totalCredits" class="text-2xl font-bold text-white">9 / 133학점</div>
+                            <div class="mt-2 bg-gray-600 rounded-full h-2 overflow-hidden">
+                                <div id="progressBar" class="h-full bg-gradient-to-r from-green-400 to-green-600 bar-transition" style="width: 6.8%"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-700 rounded-lg p-4">
+                            <div class="text-gray-400 text-sm mb-1">드랍 대상 과목</div>
+                            <div id="dropTarget" class="text-lg font-bold text-red-400">-</div>
+                        </div>
+
+                        <div class="bg-gray-700 rounded-lg p-4">
+                            <div class="text-gray-400 text-sm mb-1">평균 성적</div>
+                            <div id="avgGrade" class="text-lg font-bold text-yellow-400">-</div>
+                        </div>
+
+                        <div class="bg-gray-700 rounded-lg p-4">
+                            <div class="text-gray-400 text-sm mb-1">최고 성적 과목</div>
+                            <div id="topCourse" class="text-lg font-bold text-green-400">-</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page2" class="page hidden">
+            <div class="bg-gray-800 rounded-xl p-6 shadow-2xl">
+                <h2 class="text-2xl font-bold mb-6 text-indigo-400">💡 스마트 추천 분석</h2>
+                <div id="recommendation" class="space-y-4">
+                    <div class="bg-gray-700 rounded-lg p-6 text-center text-gray-400">
+                        과목을 추가하면 맞춤 추천이 표시됩니다.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GRADUATION_CREDITS = 133;
+
+        let courses = [
+            { name: '컴퓨터개론', credit: 3, grade: 2.5, gradeName: 'C+' },
+            { name: '미적분학', credit: 3, grade: 3.0, gradeName: 'B0' },
+            { name: '프로그래밍기초', credit: 3, grade: 4.0, gradeName: 'A0' }
+        ];
+
+        let currentTab = 0;
+
+        function switchTab(index) {
+            for (let i = 0; i < 3; i++) {
+                document.getElementById(`page${i}`).classList.add('hidden');
+                document.getElementById(`tab${i}`).classList.remove('tab-active');
+                document.getElementById(`tab${i}`).classList.add('bg-gray-700');
+            }
+            document.getElementById(`page${index}`).classList.remove('hidden');
+            document.getElementById(`page${index}`).classList.add('fade-in');
+            document.getElementById(`tab${index}`).classList.add('tab-active');
+            document.getElementById(`tab${index}`).classList.remove('bg-gray-700');
+            currentTab = index;
+
+            if (index === 1) updateDashboard();
+            if (index === 2) updateRecommendation();
+        }
+
+        function gradeToName(grade) {
+            const map = {
+                '4.5': 'A+', '4.0': 'A0', '3.5': 'B+', '3.0': 'B0',
+                '2.5': 'C+', '2.0': 'C0', '1.5': 'D+', '1.0': 'D0', '0.0': 'F'
+            };
+            return map[grade.toFixed(1)] || '-';
+        }
+
+        function addCourse() {
+            const name = document.getElementById('courseName').value.trim();
+            const credit = parseInt(document.getElementById('courseCredit').value);
+            const grade = parseFloat(document.getElementById('courseGrade').value);
+            const gradeName = gradeToName(grade);
+
+            if (!name) {
+                alert('과목명을 입력해주세요!');
+                return;
+            }
+
+            courses.push({ name, credit, grade, gradeName });
+            document.getElementById('courseName').value = '';
+            renderCourses();
+            updateDashboard();
+            updateRecommendation();
+            updateHeaderProgress();
+        }
+
+        function deleteCourse(index) {
+            courses.splice(index, 1);
+            renderCourses();
+            updateDashboard();
+            updateRecommendation();
+            updateHeaderProgress();
+        }
+
+        function renderCourses() {
+            const tbody = document.getElementById('courseList');
+            tbody.innerHTML = '';
+
+            courses.forEach((course, index) => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-700 transition-colors';
+                row.innerHTML = `
+                    <td class="py-3 px-4 font-semibold">${course.name}</td>
+                    <td class="py-3 px-4 text-center">${course.credit}</td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="px-3 py-1 rounded-full bg-indigo-600 text-sm font-bold">${course.gradeName}</span>
+                    </td>
+                    <td class="py-3 px-4 text-center text-yellow-400 font-bold">${course.grade.toFixed(1)}</td>
+                    <td class="py-3 px-4 text-center">
+                        <button onclick="deleteCourse(${index})" 
+                            class="px-4 py-1 bg-red-600 hover:bg-red-700 rounded-lg text-sm font-semibold transition-colors">
+                            삭제
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            const totalCredits = courses.reduce((sum, c) => sum + c.credit, 0);
+            const remaining = GRADUATION_CREDITS - totalCredits;
+            document.getElementById('remainingCredits').textContent = `${remaining}학점`;
+        }
+
+        function calculateGPA(courseList) {
+            if (courseList.length === 0) return 0;
+            let totalPoints = 0;
+            let totalCredits = 0;
+            courseList.forEach(c => {
+                totalPoints += c.grade * c.credit;
+                totalCredits += c.credit;
+            });
+            return totalCredits > 0 ? totalPoints / totalCredits : 0;
+        }
+
+        function updateHeaderProgress() {
+            const totalCredits = courses.reduce((sum, c) => sum + c.credit, 0);
+            document.getElementById('headerProgress').textContent = `${totalCredits}/${GRADUATION_CREDITS}`;
+        }
+
+        function updateDashboard() {
+            const currentGPA = calculateGPA(courses);
+
+            let worstCourse = null;
+            let bestDropGPA = currentGPA;
+
+            courses.forEach((course, index) => {
+                const tempCourses = courses.filter((_, i) => i !== index);
+                const dropGPA = calculateGPA(tempCourses);
+                if (dropGPA > bestDropGPA) {
+                    bestDropGPA = dropGPA;
+                    worstCourse = course;
+                }
+            });
+
+            const dropGPA = worstCourse ? bestDropGPA : currentGPA;
+            const increase = dropGPA - currentGPA;
+
+            document.getElementById('currentGPA').textContent = currentGPA.toFixed(2);
+            document.getElementById('dropGPA').textContent = dropGPA.toFixed(2);
+            document.getElementById('gpaIncrease').textContent = `+${increase.toFixed(2)}`;
+
+            const currentPercent = (currentGPA / 4.5) * 100;
+            const dropPercent = (dropGPA / 4.5) * 100;
+
+            document.getElementById('currentBar').style.width = `${currentPercent}%`;
+            document.getElementById('dropBar').style.width = `${dropPercent}%`;
+
+            const totalCredits = courses.reduce((sum, c) => sum + c.credit, 0);
+            const progressPercent = (totalCredits / GRADUATION_CREDITS) * 100;
+
+            document.getElementById('totalCredits').textContent = `${totalCredits} / ${GRADUATION_CREDITS}학점`;
+            document.getElementById('progressBar').style.width = `${progressPercent}%`;
+            document.getElementById('dropTarget').textContent = worstCourse ? `${worstCourse.name} (${worstCourse.gradeName})` : '-';
+
+            const avgGrade = currentGPA;
+            document.getElementById('avgGrade').textContent = gradeToName(avgGrade);
+
+            const topCourse = courses.length > 0 ? 
+                courses.reduce((max, c) => c.grade > max.grade ? c : max) : null;
+            document.getElementById('topCourse').textContent = topCourse ? 
+                `${topCourse.name} (${topCourse.gradeName})` : '-';
+        }
+
+        function updateRecommendation() {
+            const container = document.getElementById('recommendation');
+            container.innerHTML = '';
+
+            if (courses.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-gray-700 rounded-lg p-6 text-center text-gray-400">
+                        과목을 추가하면 맞춤 추천이 표시됩니다.
+                    </div>
+                `;
+                return;
+            }
+
+            const currentGPA = calculateGPA(courses);
+            const totalCredits = courses.reduce((sum, c) => sum + c.credit, 0);
+            const remaining = GRADUATION_CREDITS - totalCredits;
+
+            let bestDrop = null;
+            let maxIncrease = 0;
+
+            courses.forEach((course, index) => {
+                const tempCourses = courses.filter((_, i) => i !== index);
+                const dropGPA = calculateGPA(tempCourses);
+                const increase = dropGPA - currentGPA;
+
+                if (increase > maxIncrease) {
+                    maxIncrease = increase;
+                    bestDrop = course;
+                }
+            });
+
+            if (bestDrop && maxIncrease > 0) {
+                container.innerHTML = `
+                    <div class="bg-gradient-to-r from-red-900 to-red-800 rounded-lg p-6 border-2 border-red-500">
+                        <div class="flex items-start gap-4">
+                            <div class="text-4xl">🚨</div>
+                            <div class="flex-1">
+                                <h3 class="text-xl font-bold text-red-300 mb-2">드랍 추천 과목</h3>
+                                <p class="text-white text-lg mb-3">
+                                    <span class="font-bold text-yellow-300">${bestDrop.name}</span> 과목을 드랍하면 
+                                    학점이 <span class="font-bold text-green-300">${maxIncrease.toFixed(2)}점 상승</span>합니다!
+                                </p>
+                                <p class="text-red-200">💡 피난을 강력히 추천합니다.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gradient-to-r from-green-900 to-green-800 rounded-lg p-6 border-2 border-green-500">
+                        <div class="flex items-start gap-4">
+                            <div class="text-4xl">✅</div>
+                            <div class="flex-1">
+                                <h3 class="text-xl font-bold text-green-300 mb-2">현재 상태 분석 (숭실대 2026 기준)</h3>
+                                <ul class="space-y-2 text-white">
+                                    <li>• 현재 평점: <span class="font-bold text-yellow-300">${currentGPA.toFixed(2)}</span></li>
+                                    <li>• 드랍 후 평점: <span class="font-bold text-green-300">${(currentGPA + maxIncrease).toFixed(2)}</span></li>
+                                    <li>• 현재 이수학점: <span class="font-bold">${totalCredits}학점</span></li>
+                                    <li>• 졸업까지 필요학점: <span class="font-bold text-orange-400">${remaining}학점</span></li>
+                                    <li>• 졸업기준: <span class="font-bold">133학점</span></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="bg-gradient-to-r from-blue-900 to-blue-800 rounded-lg p-6 border-2 border-blue-500">
+                        <div class="flex items-start gap-4">
+                            <div class="text-4xl">🎉</div>
+                            <div class="flex-1">
+                                <h3 class="text-xl font-bold text-blue-300 mb-2">훌륭합니다!</h3>
+                                <p class="text-white text-lg mb-3">
+                                    현재 모든 과목의 성적이 우수하여 드랍할 필요가 없습니다.
+                                </p>
+                                <div class="mt-4 space-y-2 text-white">
+                                    <p>• 현재 평점: <span class="font-bold text-yellow-300">${currentGPA.toFixed(2)}</span></p>
+                                    <p>• 현재 이수학점: <span class="font-bold">${totalCredits}학점</span></p>
+                                    <p>• 졸업까지 필요학점: <span class="font-bold text-orange-400">${remaining}학점</span></p>
+                                    <p>• 졸업기준: <span class="font-bold">133학점 (숭실대 2026)</span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        renderCourses();
+        updateDashboard();
+        updateRecommendation();
+        updateHeaderProgress();
+    </script>
+</body>
+</html>
